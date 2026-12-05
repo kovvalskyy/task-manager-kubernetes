@@ -1,0 +1,138 @@
+<!DOCTYPE html>
+<html lang="pl">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>Task Manager</title>
+  <style>
+    #tasks li { margin-block: 0.5rem; }
+    #tasks button { margin-inline-start: 0.5rem; }
+    #tasks input:checked + span { text-decoration: line-through; }
+    #task-error { color: #a00000; }
+  </style>
+</head>
+<body>
+  <h1>Task Manager</h1>
+
+  <form id="task-form">
+    <label for="title">Tytuł</label>
+    <input id="title" type="text" required>
+    <label for="priority">Priorytet</label>
+    <select id="priority">
+      <option value="low">Niski</option>
+      <option value="medium" selected>Średni</option>
+      <option value="high">Wysoki</option>
+    </select>
+    <button id="add-task" type="submit" disabled>Dodaj</button>
+  </form>
+
+  <p id="task-error" role="alert"></p>
+  <ul id="tasks"></ul>
+
+  <script>
+    const form = document.getElementById("task-form");
+    const title = document.getElementById("title");
+    const priority = document.getElementById("priority");
+    const addTaskButton = document.getElementById("add-task");
+    const list = document.getElementById("tasks");
+    const errorMessage = document.getElementById("task-error");
+    const priorityLabels = { low: "niski", medium: "średni", high: "wysoki" };
+
+    async function taskRequest(path, method = "GET", data) {
+      const options = { method };
+      if (data !== undefined) {
+        options.headers = { "Content-Type": "application/json" };
+        options.body = JSON.stringify(data);
+      }
+      const response = await fetch("/api/tasks" + path, options);
+      if (!response.ok) throw new Error("Żądanie nie powiodło się");
+      if (response.status !== 204) return response.json();
+    }
+
+    function renderTask(task) {
+      const row = document.createElement("li");
+      const label = document.createElement("label");
+      const checkbox = document.createElement("input");
+      const text = document.createElement("span");
+      const removeButton = document.createElement("button");
+      const path = "/" + task.id;
+
+      checkbox.type = "checkbox";
+      checkbox.checked = task.done;
+      text.textContent = " " + task.title + " [" + (priorityLabels[task.priority] || "średni") + "]";
+      label.append(checkbox, text);
+      removeButton.type = "button";
+      removeButton.textContent = "Usuń";
+      removeButton.setAttribute("aria-label", "Usuń zadanie " + task.title);
+      row.append(label, removeButton);
+
+      checkbox.addEventListener("change", async () => {
+        checkbox.disabled = true;
+        removeButton.disabled = true;
+        errorMessage.textContent = "";
+        try {
+          const updated = await taskRequest(path, "PATCH", { done: checkbox.checked });
+          task.done = updated.done;
+        } catch {
+          errorMessage.textContent = "Nie udało się zmienić statusu zadania.";
+        } finally {
+          checkbox.checked = task.done;
+          checkbox.disabled = false;
+          removeButton.disabled = false;
+        }
+      });
+
+      removeButton.addEventListener("click", async () => {
+        checkbox.disabled = true;
+        removeButton.disabled = true;
+        errorMessage.textContent = "";
+        try {
+          await taskRequest(path, "DELETE");
+          row.remove();
+        } catch {
+          errorMessage.textContent = "Nie udało się usunąć zadania.";
+          checkbox.disabled = false;
+          removeButton.disabled = false;
+        }
+      });
+
+      return row;
+    }
+
+    form.addEventListener("submit", async (event) => {
+      event.preventDefault();
+      const taskTitle = title.value.trim();
+      if (!taskTitle) {
+        errorMessage.textContent = "Podaj tytuł zadania.";
+        title.focus();
+        return;
+      }
+
+      addTaskButton.disabled = true;
+      errorMessage.textContent = "";
+      try {
+        const task = await taskRequest("", "POST", { title: taskTitle, priority: priority.value });
+        list.append(renderTask(task));
+        form.reset();
+      } catch {
+        errorMessage.textContent = "Nie udało się dodać zadania.";
+      } finally {
+        addTaskButton.disabled = false;
+      }
+    });
+
+    async function loadTasks() {
+      try {
+        const tasks = await taskRequest("");
+        list.replaceChildren(...tasks.map(renderTask));
+      } catch {
+        errorMessage.textContent = "Nie udało się pobrać zadań.";
+      } finally {
+        addTaskButton.disabled = false;
+      }
+    }
+
+    loadTasks();
+  </script>
+</body>
+</html>

@@ -1,0 +1,60 @@
+name: Publish images to GHCR
+
+on:
+  push:
+    branches: [main]
+  release:
+    types: [published]
+
+permissions:
+  contents: read
+  packages: write
+
+jobs:
+  publish:
+    name: Publish ${{ matrix.component }}${{ matrix.suffix }}
+    runs-on: ubuntu-latest
+    strategy:
+      matrix:
+        include:
+          - component: backend
+            suffix: -blue
+            variant_arg: APP_VARIANT=blue
+          - component: backend
+            suffix: -green
+            variant_arg: APP_VARIANT=green
+          - component: frontend
+            suffix: ''
+            variant_arg: ''
+    steps:
+      - name: Checkout
+        uses: actions/checkout@v6
+
+      - name: Set up Docker Buildx
+        uses: docker/setup-buildx-action@v4
+
+      - name: Log in to GHCR
+        uses: docker/login-action@v4
+        with:
+          registry: ghcr.io
+          username: ${{ github.actor }}
+          password: ${{ secrets.GITHUB_TOKEN }}
+
+      - name: Set image path
+        id: image
+        shell: bash
+        run: printf 'prefix=ghcr.io/%s\n' "${GITHUB_REPOSITORY,,}" >> "$GITHUB_OUTPUT"
+
+      - name: Build and publish
+        uses: docker/build-push-action@v7
+        with:
+          context: ./app/${{ matrix.component }}
+          platforms: linux/amd64
+          push: true
+          tags: ${{ steps.image.outputs.prefix }}/${{ matrix.component }}:${{ github.ref_name }}${{ matrix.suffix }}
+          build-args: |
+            APP_VERSION=${{ github.ref_name }}
+            ${{ matrix.variant_arg }}
+          labels: |
+            org.opencontainers.image.source=${{ github.server_url }}/${{ github.repository }}
+            org.opencontainers.image.revision=${{ github.sha }}
