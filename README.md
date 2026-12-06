@@ -1,27 +1,29 @@
-# Task Manager na Kubernetes
+# Task Manager on Kubernetes
 
-Aplikacja do zarządzania zadaniami z trwałym zapisem w PostgreSQL. Projekt pokazuje routing przez Traefik i przełączanie ruchu między dwoma wdrożeniami backendu korzystającymi ze wspólnej bazy.
+[Polski](README.pl.md)
 
-![Lista zadań z trzema priorytetami i jednym zadaniem oznaczonym jako wykonane](docs/screenshots/task-list.png)
+A task management application backed by PostgreSQL. The project demonstrates Traefik routing and traffic switching between two backend deployments that share a database.
 
-## Co robi aplikacja
+![Task list showing three priorities and one completed task](docs/screenshots/task-list.png)
 
-- Dodaje zadania z priorytetem, pozwala oznaczyć je jako wykonane i usuwać je z listy.
-- Udostępnia API pod `/api`. Sonda gotowości `/health` sprawdza połączenie z PostgreSQL, a sonda żywotności `/live` sprawdza, czy proces odpowiada.
-- Domyślnie kieruje ruch do backendu `blue`. Po wdrożeniu i sprawdzeniu `green` można przełączyć selektor usługi, a następnie wrócić do `blue`.
+## Features
 
-## Technologie
+- Create tasks with priorities, mark them complete, and remove them from the list.
+- Access the API under `/api`. The `/health` readiness probe checks PostgreSQL connectivity and the `/live` liveness probe checks that the process responds.
+- Route traffic to the `blue` backend by default. After deploying and checking `green`, update the Service selector to switch traffic and then roll back to `blue`.
 
-- **HTML i JavaScript w Nginx** obsługują frontend. **Node.js i PostgreSQL** obsługują API i dane.
-- **Docker i Kubernetes** uruchamiają komponenty, a **PVC** zapewnia trwałe miejsce na dane PostgreSQL.
-- **Traefik** rozdziela ruch między frontend i backend. Middleware usuwa prefiks `/api` przed wysłaniem żądania do backendu.
-- **GitHub Actions** buduje i publikuje obrazy w GitHub Container Registry (GHCR).
+## Technology
 
-## Uruchomienie na klastrze kind
+- **HTML and JavaScript served by Nginx** power the frontend. **Node.js and PostgreSQL** handle the API and data storage.
+- **Docker and Kubernetes** run the components. A **PersistentVolumeClaim** provides persistent storage for PostgreSQL.
+- **Traefik** routes frontend and backend requests. Its middleware strips the `/api` prefix before forwarding requests to the backend.
+- **GitHub Actions** builds and publishes images to GitHub Container Registry (GHCR).
 
-Potrzebujesz Dockera, `kind`, `kubectl` i Helm. Uruchom polecenia w PowerShellu z katalogu projektu. Możesz użyć obrazów z GHCR lub zbudować je lokalnie.
+## Run on a kind cluster
 
-### Klaster i Traefik
+You need Docker, `kind`, `kubectl`, and Helm. Run these commands in PowerShell from the project directory. Use the images from GHCR or build them locally.
+
+### Cluster and Traefik
 
 ```powershell
 kind create cluster --name task-manager --image kindest/node:v1.35.0 --wait 120s
@@ -32,7 +34,7 @@ helm repo update
 helm upgrade --install traefik traefik/traefik --version 43.1.0 --namespace traefik --create-namespace --set service.spec.type=ClusterIP --set providers.kubernetesCRD.enabled=true --wait
 ```
 
-Oczekiwany kontekst to `kind-task-manager`. Uruchom kolejne polecenia w domyślnej przestrzeni nazw tego klastra.
+The expected kubectl context is `kind-task-manager`. Run the remaining commands in the default namespace of this cluster.
 
 ### PostgreSQL
 
@@ -40,7 +42,7 @@ Oczekiwany kontekst to `kind-task-manager`. Uruchom kolejne polecenia w domyśln
 Copy-Item k8s/postgres/secret.yaml.example k8s/postgres/secret.yaml
 ```
 
-W `k8s/postgres/secret.yaml` wpisz własne hasło w `stringData.POSTGRES_PASSWORD` przed pierwszym startem bazy. Plik jest ignorowany przez Git. Przy istniejącym wolumenie zmiana samego sekretu nie zmieni hasła w PostgreSQL.
+Set your own password in `stringData.POSTGRES_PASSWORD` in `k8s/postgres/secret.yaml` before starting PostgreSQL. Git ignores this file. If you reuse an existing volume, changing the Secret alone does not update the PostgreSQL password.
 
 ```powershell
 kubectl apply -f k8s/postgres/secret.yaml
@@ -48,17 +50,17 @@ kubectl apply -f k8s/postgres/configmap.yaml -f k8s/postgres/pvc.yaml -f k8s/pos
 kubectl rollout status deployment/postgres --timeout=120s
 ```
 
-### Backend i frontend
+### Backend and frontend
 
-Wybierz jeden sposób wdrożenia. Manifesty GHCR wskazują obrazy `linux/amd64` z wydania `v2.0.0` w `kovvalskyy/task-manager-kubernetes`. Na innej architekturze, we własnym forku lub przed publikacją obrazów możesz użyć instrukcji lokalnej.
+Choose one deployment method. The GHCR manifests reference the `linux/amd64` images from the `v2.0.0` release in `kovvalskyy/task-manager-kubernetes`. Use the local build instructions for a different architecture, a fork, or unpublished images.
 
-**Obrazy z GHCR**
+**GHCR images**
 
 ```powershell
 kubectl apply -f k8s/backend/deployment.yaml -f k8s/frontend/deployment.yaml
 ```
 
-**Obrazy zbudowane lokalnie**
+**Locally built images**
 
 ```powershell
 docker build --build-arg APP_VARIANT=blue -t task-manager-backend:local-blue ./app/backend
@@ -70,7 +72,7 @@ kubectl set image -f k8s/backend/deployment.yaml backend=task-manager-backend:lo
 kubectl set image -f k8s/frontend/deployment.yaml frontend=task-manager-frontend:local --local -o yaml | kubectl apply -f -
 ```
 
-Następnie zastosuj usługi i routing, po czym sprawdź stan wdrożeń.
+Apply the Services and routing configuration, then check the Deployments.
 
 ```powershell
 kubectl apply -f k8s/backend/service.yaml -f k8s/frontend/service.yaml -f k8s/ingress/traefik.yaml
@@ -79,63 +81,63 @@ kubectl rollout status deployment/frontend --timeout=120s
 kubectl get ingressroute app-ingress
 ```
 
-Uruchom przekierowanie portu i zostaw ten terminal otwarty.
+Start port forwarding and leave this terminal open.
 
 ```powershell
 kubectl -n traefik port-forward service/traefik 8080:80
 ```
 
-Otwórz aplikację i sprawdź, czy `/api/health` zwraca `status: ok`, `database: connected` i `variant: blue`. Jeśli port `8080` jest już używany, zmień w poleceniu pierwszy numer portu i użyj go w adresie. [Aplikacja](http://localhost:8080/) · [Stan backendu](http://localhost:8080/api/health)
+Open the application and check that `/api/health` returns `status: ok`, `database: connected`, and `variant: blue`. If port `8080` is in use, change the first port number in the command and use it in the URL. [Application](http://localhost:8080/) · [Backend health](http://localhost:8080/api/health)
 
-## Scenariusz demo
+## Demo
 
-Dodaj zadanie testowe w przeglądarce przy aktywnym backendzie `blue`. W drugim terminalu, w katalogu projektu i z tym samym kontekstem klastra, wdróż `green` z wybranego źródła obrazu.
+Add a sample task in the browser while `blue` is active. Open a second terminal in the project directory with the same cluster context and deploy `green` using one of these image sources.
 
-**Obraz z GHCR**
+**GHCR image**
 
 ```powershell
 kubectl apply -f k8s/backend/deployment-green.yaml
 ```
 
-**Obraz zbudowany lokalnie**
+**Locally built image**
 
 ```powershell
 kubectl set image -f k8s/backend/deployment-green.yaml backend=task-manager-backend:local-green --local -o yaml | kubectl apply -f -
 ```
 
-Poczekaj na gotowość `green` i przełącz usługę.
+Wait for `green` to become ready, then switch the Service.
 
 ```powershell
 kubectl rollout status deployment/backend-green --timeout=120s
 kubectl set selector service/backend-service 'app=backend,version=green'
 ```
 
-Odśwież `/api/health` i sprawdź, czy `variant` zmienił się na `green`. Odśwież listę zadań w przeglądarce i oznacz zadanie jako wykonane. Następnie wróć na `blue`.
+Refresh `/api/health` and check that `variant` is now `green`. Refresh the task list and mark the task complete. Switch back to `blue`.
 
 ```powershell
 kubectl set selector service/backend-service 'app=backend,version=blue'
 ```
 
-Odśwież `/api/health` i potwierdź `variant: blue`. Po odświeżeniu listy zadanie powinno nadal być oznaczone jako wykonane. Możesz je teraz usunąć przyciskiem **Usuń**.
+Refresh `/api/health` and confirm `variant: blue`. Refresh the task list. The task should still be marked complete. Click **Usuń** (Delete) to remove it.
 
-Oba obrazy backendu w wydaniu powstają z tego samego commita. Mają osobne tagi i zwracają swój wariant w `/api/health`, a dane pozostają w tej samej bazie PostgreSQL.
+Both backend images in a release are built from the same commit. They carry separate tags and report their variant at `/api/health`. Task data is stored in the shared PostgreSQL database.
 
-![Wynik poleceń kubectl i odpowiedzi /api/health podczas przełączenia blue → green → blue](docs/screenshots/blue-green-switch.png)
+![kubectl output and health responses during the blue to green switch and rollback](docs/screenshots/blue-green-switch.png)
 
-## Publikacja obrazów w GHCR
+## Publish images to GHCR
 
-[Workflow publikacji](.github/workflows/ci.yml) korzysta z `GITHUB_TOKEN` udostępnianego przez GitHub Actions. Zmiany na `main` publikują tagi `main-blue`, `main-green` i `main`. Wydanie `v2.0.0` publikuje obrazy używane przez manifesty.
+The [publishing workflow](.github/workflows/ci.yml) uses `GITHUB_TOKEN` provided by GitHub Actions. Changes on `main` publish the `main-blue`, `main-green`, and `main` tags. The `v2.0.0` release provides the images referenced by the manifests.
 
-| Komponent | Obraz wydania |
+| Component | Release image |
 | --- | --- |
 | Backend `blue` | `ghcr.io/kovvalskyy/task-manager-kubernetes/backend:v2.0.0-blue` |
 | Backend `green` | `ghcr.io/kovvalskyy/task-manager-kubernetes/backend:v2.0.0-green` |
 | Frontend | `ghcr.io/kovvalskyy/task-manager-kubernetes/frontend:v2.0.0` |
 
-Aby opublikować obrazy wydania, opublikuj GitHub Release z nowym tagiem `v2.0.0` wskazującym `main`. W zakładce **Actions** sprawdź, czy wszystkie trzy zadania `Publish images to GHCR` zakończyły się powodzeniem dla tego wydania. W ustawieniach pakietów `backend` i `frontend` wybierz widoczność **Public**, jeśli obrazy mają być dostępne bez logowania. [Tworzenie wydania](https://docs.github.com/en/repositories/releasing-projects-on-github/managing-releases-in-a-repository) · [Widoczność pakietów na GitHubie](https://docs.github.com/en/packages/learn-github-packages/configuring-a-packages-access-control-and-visibility)
+Publishing a GitHub Release from `main` triggers the image publishing workflow for that tag. In **Actions**, check that all three jobs in **Publish images to GHCR** succeed for the release. Set the `backend` and `frontend` packages to **Public** to allow anonymous pulls. [Create a release](https://docs.github.com/en/repositories/releasing-projects-on-github/managing-releases-in-a-repository) · [Package visibility](https://docs.github.com/en/packages/learn-github-packages/configuring-a-packages-access-control-and-visibility)
 
-W przypadku publikacji z innego konta lub repozytorium dopasuj pole `image` w trzech manifestach. Workflow wyznacza adresy na podstawie repozytorium, z którego jest uruchamiany.
+When publishing from another account or repository, update the `image` field in all three manifests. The workflow derives the registry paths from the repository that runs it.
 
-- [Wdrożenie backendu blue](k8s/backend/deployment.yaml)
-- [Wdrożenie backendu green](k8s/backend/deployment-green.yaml)
-- [Wdrożenie frontendu](k8s/frontend/deployment.yaml)
+- [Blue backend deployment](k8s/backend/deployment.yaml)
+- [Green backend deployment](k8s/backend/deployment-green.yaml)
+- [Frontend deployment](k8s/frontend/deployment.yaml)
