@@ -128,6 +128,16 @@ Oba obrazy backendu w wydaniu powstają z tego samego commita. Mają osobne tagi
 
 ![Wynik poleceń kubectl i odpowiedzi /api/health podczas przełączenia blue → green → blue](docs/screenshots/blue-green-switch.png)
 
+## Testy
+
+Uruchom test wdrożenia w katalogu projektu. Potrzebujesz Node.js, Dockera, `kind`, `kubectl` i Helm.
+
+```powershell
+node --test test/blue-green.test.mjs
+```
+
+Test buduje lokalne obrazy i uruchamia tymczasowy klaster kind z własnym kubeconfigiem. Przez Traefik tworzy zadanie na `blue`, przełącza ruch na `green`, oznacza zadanie jako wykonane i sprawdza po powrocie na `blue`, czy zmiana została zapisana. Po zakończeniu usuwa swój klaster.
+
 ## Publikacja obrazów w GHCR
 
 [Workflow publikacji](.github/workflows/ci.yml) korzysta z `GITHUB_TOKEN` udostępnianego przez GitHub Actions. Zmiany na `main` publikują tagi `main-blue`, `main-green` i `main`. Wydanie `v2.0.0` publikuje obrazy używane przez manifesty.

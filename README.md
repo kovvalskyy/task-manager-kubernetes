@@ -128,6 +128,16 @@ Both backend images in a release are built from the same commit. They carry sepa
 
 ![kubectl output and health responses during the blue to green switch and rollback](docs/screenshots/blue-green-switch.png)
 
+## Tests
+
+Run the deployment test from the project directory with Node.js, Docker, `kind`, `kubectl`, and Helm.
+
+```powershell
+node --test test/blue-green.test.mjs
+```
+
+The test builds the local images and starts a temporary kind cluster with its own kubeconfig. It creates a task through Traefik on `blue`, switches to `green`, marks the task complete, then verifies on `blue` that the change was preserved. The test removes its cluster after the run.
+
 ## Publish images to GHCR
 
 The [publishing workflow](.github/workflows/ci.yml) uses `GITHUB_TOKEN` provided by GitHub Actions. Changes on `main` publish the `main-blue`, `main-green`, and `main` tags. The `v2.0.0` release provides the images referenced by the manifests.
