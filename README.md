@@ -6,6 +6,10 @@ A task management application backed by PostgreSQL. The project demonstrates Tra
 
 ![Task list showing three priorities and one completed task](docs/screenshots/task-list.png)
 
+## Context and contribution
+
+University coursework project on cloud technologies. The author built the task API and frontend, configured PostgreSQL and blue/green routing through Traefik on Kubernetes, and set up image publication with GitHub Actions.
+
 ## Features
 
 - Create tasks with priorities, mark them complete, and remove them from the list.

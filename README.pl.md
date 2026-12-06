@@ -6,6 +6,10 @@ Aplikacja do zarządzania zadaniami z trwałym zapisem w PostgreSQL. Projekt pok
 
 ![Lista zadań z trzema priorytetami i jednym zadaniem oznaczonym jako wykonane](docs/screenshots/task-list.png)
 
+## Kontekst i wkład
+
+Projekt uczelniany z technologii chmurowych. Wkład autora obejmował API i interfejs zadań, konfigurację PostgreSQL i przełączania blue/green przez Traefik na Kubernetes oraz publikację obrazów przez GitHub Actions.
+
 ## Co robi aplikacja
 
 - Dodaje zadania z priorytetem, pozwala oznaczyć je jako wykonane i usuwać je z listy.
